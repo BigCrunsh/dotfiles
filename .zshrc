@@ -6,8 +6,11 @@ if [[ -z $TMUX ]] && command -v tmux >/dev/null; then
 fi
 
 # ---- PATH / locale / editor ----
-export PATH="$HOME/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-export PATH="/Applications/Sublime Text.app/Contents/SharedSupport/bin:$PATH"
+# Homebrew's prefix, fixed instead of `brew --prefix` (that starts Homebrew on every shell).
+BREW=/opt/homebrew
+# PATH in one place, first match wins: own scripts, user tools (claude, uv), Homebrew, Sublime, system.
+export PATH="$HOME/bin:$HOME/.local/bin:$BREW/bin:$BREW/sbin:/Applications/Sublime Text.app/Contents/SharedSupport/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export HOMEBREW_NO_ANALYTICS=1
 export LC_CTYPE=en_US.UTF-8
 export LANG=en_US.UTF-8
 export EDITOR=vim
@@ -19,12 +22,22 @@ alias ..="cd .."
 alias ...="cd ../.."
 alias ....="cd ../../.."
 alias vi=vim
+# Renew the Google Cloud sign-in (yours and the one programs use) from any open terminal.
+alias daily_gcloud_login="gcloud auth login --update-adc"
 
 # ---- history ----
 HISTFILE=~/.zsh_history
-HISTSIZE=10000
-SAVEHIST=10000
-setopt APPEND_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE INC_APPEND_HISTORY
+HISTSIZE=1000000
+SAVEHIST=1000000
+setopt APPEND_HISTORY EXTENDED_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE INC_APPEND_HISTORY
+# Lines that look like they carry a secret are never saved (pasted tokens, keys, bearer headers).
+zshaddhistory() {
+    local l=${1:l}
+    [[ $l == *password=* || $l == *passwd=* || $l == *secret=* || $l == *token=* \
+       || $l == *api_key=* || $l == *apikey=* || $l == *"authorization: bearer"* \
+       || $l == *"export "*(secret|token|password|key)*=* ]] && return 1
+    return 0
+}
 
 # ---- key bindings: prefix-aware history search on arrow keys ----
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
@@ -124,17 +137,14 @@ if command -v zoxide >/dev/null; then
     eval "$(zoxide init zsh)"
 fi
 # ---- google cloud sdk ----
-if command -v brew >/dev/null && [ -f "$(brew --prefix)/share/google-cloud-sdk/path.zsh.inc" ]; then
-    source "$(brew --prefix)/share/google-cloud-sdk/path.zsh.inc"
-    source "$(brew --prefix)/share/google-cloud-sdk/completion.zsh.inc"
+if [ -f "$BREW/share/google-cloud-sdk/path.zsh.inc" ]; then
+    source "$BREW/share/google-cloud-sdk/path.zsh.inc"
+    source "$BREW/share/google-cloud-sdk/completion.zsh.inc"
 fi
 
 # ---- zsh plugins: autosuggestions + syntax highlighting ----
 # Highlighting MUST be sourced last (zsh-syntax-highlighting upstream guidance).
-if command -v brew >/dev/null; then
-    [ -r "$(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && \
-        source "$(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-    [ -r "$(brew --prefix)/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && \
-        source "$(brew --prefix)/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-fi
-export PATH="$HOME/.local/bin:$PATH"
+[ -r "$BREW/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && \
+    source "$BREW/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+[ -r "$BREW/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && \
+    source "$BREW/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
